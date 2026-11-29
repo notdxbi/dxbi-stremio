@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.38.6
+
+- **Syncing viewers across devices is now off unless you turn it on.** To know which Stremio account your viewers belong to, sync sends your Stremio login key to dx.bi's sync server, which asks Stremio's own API whose it is. The key is never saved, but it does leave your device, so it's now your choice: Settings → Browsing & library → Keep viewers the same on every device. It's switched off once for everyone after this update, so if you used it, turn it back on on each device. Turning it on explains what is sent first (thanks to REVENGE977 for raising it).
+
 ## 2.38.5
 
 - **dx.bi's settings are back on TVs and in the browser version.** Stremio redesigned its Settings page into a menu of pages, and dx.bi's section had nowhere to go, so on TVs and in browsers it simply vanished. dx.bi now has its own "dx.bi" entry at the top of that menu: on a TV it holds dx.bi settings, Who's watching, Customise Home, the streaming server, Report a problem and Support; in a browser, all of dx.bi's options.
