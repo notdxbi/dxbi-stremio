@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.38.5
+
+- **dx.bi's settings are back on TVs and in the browser version.** Stremio redesigned its Settings page into a menu of pages, and dx.bi's section had nowhere to go, so on TVs and in browsers it simply vanished. dx.bi now has its own "dx.bi" entry at the top of that menu: on a TV it holds dx.bi settings, Who's watching, Customise Home, the streaming server, Report a problem and Support; in a browser, all of dx.bi's options.
+- **The remote works in Customise Home again (Fire TV).** OK on a remote can arrive twice, which opened Customise Home twice; the copy left underneath then caught every key press, so nothing moved. It now opens once, and a leftover copy can't take the remote.
+- **No more two big screens on Home.** Stremio added its own billboard (Settings → Interface → Show Spotlight), which appeared under dx.bi's. With dx.bi's billboard on, Stremio's is hidden; switch dx.bi's off to use Stremio's.
+- **Phones and TVs: a stream that drops out no longer throws you out of the episode.** When a file host stops answering for a while (pixeldrain did, near the end of episodes), the player now picks the stream up again where it stopped instead of closing. If it still can't in the last minute and a half (the credits), the episode counts as finished and Up Next carries on.
+- **Scrollbars you can see and grab.** They were so faint that the stream list looked like it had none.
+
 ## 2.38.4
 
 - **Phones: open a stream in another app when dx.bi's player can't play it.** Some files use formats dx.bi's player can't handle. Instead of closing with a short message, it now asks whether to open the stream in VLC, mpv or MX Player, which often can, or to pick another stream (#122).

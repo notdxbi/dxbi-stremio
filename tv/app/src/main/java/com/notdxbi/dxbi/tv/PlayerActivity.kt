@@ -9,6 +9,7 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
@@ -143,6 +144,8 @@ class PlayerActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private var closed = false
     private var lastError: String? = null
+    // when the connection last dropped and was picked up again (see onPlayerError)
+    private val retries = ArrayDeque<Long>()
     private var lastText: List<String?> = emptyList()
 
     private val reportProgress = object : Runnable {
@@ -342,6 +345,26 @@ class PlayerActivity : AppCompatActivity() {
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                // A file host that drops the connection part way (pixeldrain did, 50 s before the end):
+                // carry on from the same place, a few times
+                if (!torrent && dropped(error)) {
+                    val now = SystemClock.elapsedRealtime()
+                    while (retries.isNotEmpty() && now - retries.first() > 120_000) retries.removeFirst()
+                    val at = exo.currentPosition
+                    if (retries.size < 3) {
+                        retries.addLast(now)
+                        handler.postDelayed({
+                            if (!closed) player?.let { p -> p.seekTo(at); p.prepare(); p.playWhenReady = true }
+                        }, 1000L * retries.size)
+                        return
+                    }
+                    // still failing in the end credits: that's the end of the episode, not an error
+                    val length = exo.duration
+                    if (length > 600_000 && at >= length - 90_000) {
+                        finishWith(ended = true, next = upNextSeconds > 0 && !upNextDismissed, positionMs = length, durationMs = length)
+                        return
+                    }
+                }
                 lastError = (if (torrent) TorrentEngine.failed() else null) ?: describe(error)
                 // A phone: a format this player can't handle may play in another app. Handed on, it
                 // closes without an error (the page would otherwise move on to another stream)
@@ -688,6 +711,15 @@ class PlayerActivity : AppCompatActivity() {
             else -> MimeTypes.APPLICATION_SUBRIP
         }
     }
+
+    /** The connection broke or the server went quiet: the same stream may well carry on */
+    private fun dropped(error: PlaybackException): Boolean = error.errorCode in setOf(
+        PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+        PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE,
+        PlaybackException.ERROR_CODE_TIMEOUT,
+    )
 
     /** Errors about the file itself (its format or codecs), not the connection: another player may manage */
     private fun cantHandle(error: PlaybackException): Boolean = error.errorCode in setOf(

@@ -100,9 +100,11 @@ html body {
     color: #fff;
 }
 
+/* Thin, but a thumb you can see and drag (at 14% white the stream list's scrollbar was all but
+   invisible: "no bar to drag when choosing servers") */
 * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+    scrollbar-color: rgba(255, 255, 255, 0.32) transparent;
 }
 
 ::-webkit-scrollbar {
@@ -111,7 +113,7 @@ html body {
 }
 
 ::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.32);
     border-radius: 8px;
 }
 
