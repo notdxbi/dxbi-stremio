@@ -1,7 +1,7 @@
 /**
  * @name dx.bi
  * @description Netflix-style Stremio: billboard, carousels and hover previews, reviews and ratings, skip intro and up next, a better player, watch parties and more. The dx.bi look is built in.
- * @version 2.38.5
+ * @version 2.38.6
  * @author dx.bi
  * @updateUrl https://raw.githubusercontent.com/notdxbi/dxbi-stremio/main/dxbi.plugin.js
  */
@@ -19,7 +19,7 @@
   // Stremio Enhanced loads each plugin as <script id="<file name>">, which tells us our settings key
   const SCRIPT_ID = (document.currentScript && document.currentScript.id) || "dxbi.plugin.js";
   const PLUGIN_KEY = SCRIPT_ID.replace(/\.plugin\.js$/, "");
-  const PLUGIN_VERSION = "2.38.5"; // kept in step with @version by tools/bundle-theme.mjs
+  const PLUGIN_VERSION = "2.38.6"; // kept in step with @version by tools/bundle-theme.mjs
   // Recent messages and errors, kept for problem reports (see `report`)
   const recent = { logs: [], errors: [] };
   const remember = (list, text) => {
@@ -158,7 +158,7 @@
     splash: true,
     introSound: true,
     uiSounds: false,
-    profileSync: true,
+    profileSync: false,
     soundVolume: "subtle",
     focusColour: "white",
     tvTorrents: false,
@@ -422,7 +422,7 @@
     { key: "partySounds", type: "toggle", label: "Watch party: sounds", description: "Soft chimes when people join, leave or send a message.", defaultValue: DEFAULTS.partySounds },
     { key: "splash", type: "toggle", label: "Intro animation", description: "Plays once each time the app starts.", defaultValue: DEFAULTS.splash },
     { key: "introSound", type: "toggle", label: "Intro sound", description: "Play the intro's score (a 'ta-dum', a chord and a whoosh).", defaultValue: DEFAULTS.introSound },
-    { key: "profileSync", type: "toggle", label: "Keep viewers the same on every device", description: "With two or more viewers, your viewers and each one's library, hidden titles and Home follow your Stremio account, through dx.bi's sync server. Your login key is only used to check who you are and is never saved. The parental PIN stays on each device.", defaultValue: DEFAULTS.profileSync },
+    { key: "profileSync", type: "toggle", label: "Keep viewers the same on every device", description: "Off unless you turn it on. With two or more viewers, your viewers and each one's library, hidden titles and Home follow your Stremio account through dx.bi's sync server. To know which account is yours, this device sends the server your Stremio login key, and the server asks Stremio's own API whose it is. The key is never saved (the server keeps only your account id and a hash). The parental PIN stays on each device. The server's code: github.com/notdxbi/dxbi-stremio/tree/main/tools/profile-sync", defaultValue: DEFAULTS.profileSync },
     { key: "uiSounds", type: "toggle", label: "Interface sounds", description: "Soft sounds for tabs, opening titles, previews, My List, player controls and keyboard navigation.", defaultValue: DEFAULTS.uiSounds },
     {
       key: "soundVolume",
@@ -512,6 +512,17 @@
         }
       }
     } catch (_) { /* storage blocked: stays as saved */ }
+    // Syncing viewers was on by default until 2.38.6. It sends the Stremio login key to dx.bi's server,
+    // so it's now only on when someone turns it on (and the settings window saved "on" for everyone).
+    try {
+      if (!localStorage.getItem("dxbi.profileSyncOptIn")) {
+        localStorage.setItem("dxbi.profileSyncOptIn", "1");
+        if (settings.profileSync) {
+          settings.profileSync = false;
+          API.saveSetting("profileSync", false).catch(() => {});
+        }
+      }
+    } catch (_) { /* storage blocked: stays as saved */ }
     persistSettings();
     builtInTheme.ensure();
     // the saved values can differ from the cached copy applied at start (a TV has no cached copy)
@@ -522,7 +533,9 @@
 
   function settingsSaved(all) {
     const subtitlesBefore = settings.subtitlesStart;
+    const syncBefore = settings.profileSync;
     Object.assign(settings, normalise(all));
+    if (settings.profileSync && !syncBefore) confirmProfileSync();
     persistSettings();
     builtInTheme.ensure();
     subtitlesStart.apply(settings.subtitlesStart !== subtitlesBefore).catch(() => { /* core busy */ });
@@ -530,6 +543,30 @@
     applySubtitleStyle();
     hero.reset();
     scheduleSync();
+  }
+
+  // Turning on viewer sync: say what leaves the device before anything does (where there's a dialog to ask in)
+  async function confirmProfileSync() {
+    const alert = window.StremioEnhancedAPI?.showAlert;
+    if (typeof alert !== "function") return;
+    const held = settings.profileSync;
+    settings.profileSync = false;
+    let choice = 1;
+    try {
+      choice = await alert("question", "Keep viewers the same on every device?",
+        "dx.bi's sync server keeps your viewers, their libraries, hidden titles and Home layout under your Stremio account.\n\n" +
+        "To know which account is yours, this device sends the server your Stremio login key, and the server asks Stremio's own API whose it is. " +
+        "The key is never saved: the server keeps only your account id, a hash of the key and the viewer data. Your addons, links and debrid keys are never sent.\n\n" +
+        "Turn it on on each device you want to share viewers. You can turn it off any time.",
+        ["Turn on", "Cancel"]);
+    } catch (_) { choice = 1; }
+    if (choice === 0) {
+      settings.profileSync = held;
+    } else {
+      API.saveSetting("profileSync", false).catch(() => {});
+    }
+    persistSettings();
+    if (settings.profileSync) scheduleSync();
   }
 
   function persistSettings() {
@@ -10097,7 +10134,7 @@
     // one because a viewer was removed: the other devices have to hear of that.)
     on() {
       const v = viewers.list();
-      return settings.profileSync !== false && (v.list.length > 1 || !!(v.removed && v.removed.length));
+      return settings.profileSync === true && (v.list.length > 1 || !!(v.removed && v.removed.length));
     },
 
     auth() {
