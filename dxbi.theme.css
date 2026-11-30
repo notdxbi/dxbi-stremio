@@ -72,6 +72,19 @@
     --color-placeholder-background: rgba(255, 255, 255, 0.04);
 }
 
+/* Stremio's newer colour variables (its colour themes write them on :root at run time, after this
+   sheet: html:root outranks them). Its purple showed on the Interface zoom slider, radio buttons,
+   the avatar ring and selected filters. */
+html:root {
+    --accent-color: var(--dx-accent);
+    --accent-background-color: var(--dx-accent);
+    --background-color-primary: var(--dx-bg);
+    --background-color-secondary: var(--dx-surface-2);
+    --modal-background-color: var(--dx-surface);
+    --overlay-background-color: rgba(0, 0, 0, 0.65);
+    --drop-shadow-color: rgba(0, 0, 0, 0.6);
+}
+
 @media (max-width: 2200px) { :root { --dx-cols: 7; --dx-wide-cols: 4.6; } }
 @media (max-width: 1800px) { :root { --dx-cols: 6; --dx-wide-cols: 4.2; } }
 @media (max-width: 1400px) { :root { --dx-cols: 5; --dx-wide-cols: 3.6; } }

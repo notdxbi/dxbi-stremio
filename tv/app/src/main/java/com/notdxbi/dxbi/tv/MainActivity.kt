@@ -23,6 +23,8 @@ import org.json.JSONObject
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -73,6 +75,8 @@ class MainActivity : AppCompatActivity() {
         web = WebView(this)
         val root = FrameLayout(this)
         root.addView(web, webSize())
+        root.setBackgroundColor(getColor(R.color.background))
+        keepClearOfNavigationBar(root)
         setContentView(root)
         // dx.bi for phones: its own screens over the page (nothing in dx.bi TV: see PhoneHooks.kt)
         Phone.attach(this, root, ::js)
@@ -288,8 +292,32 @@ class MainActivity : AppCompatActivity() {
     private fun hideSystemBars() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
-            hide(WindowInsetsCompat.Type.systemBars())
+            // Phones keep their navigation bar: with it hidden, Samsung's "Swipe from bottom" gestures
+            // (and other gesture setups) only brought the bar back on the first swipe instead of going
+            // Home or Back (#128). The page sits above it (see keepClearOfNavigationBar).
+            if (BuildConfig.PHONE_UI) {
+                show(WindowInsetsCompat.Type.navigationBars())
+                hide(WindowInsetsCompat.Type.statusBars())
+                isAppearanceLightNavigationBars = false // light buttons on dx.bi's black
+            } else {
+                hide(WindowInsetsCompat.Type.systemBars())
+            }
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+    }
+
+    /** Phones: the page and dx.bi's screens end where the navigation bar (or gesture strip) starts. */
+    private fun keepClearOfNavigationBar(root: View) {
+        if (!BuildConfig.PHONE_UI) return
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bar = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+            view.setPadding(bar.left, 0, bar.right, bar.bottom)
+            // (used up here, so the player controls inside don't leave the same room again)
+            // (the tab bar's own allowance for a hidden bar included)
+            WindowInsetsCompat.Builder(insets)
+                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.NONE)
+                .setInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars(), Insets.NONE)
+                .build()
         }
     }
 

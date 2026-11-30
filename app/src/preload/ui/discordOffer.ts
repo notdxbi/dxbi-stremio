@@ -48,11 +48,14 @@ function showBar(): void {
     bar.id = "dx-discord-offer";
     bar.setAttribute("role", "dialog");
     bar.setAttribute("aria-label", "Discord status");
-    bar.style.cssText = "position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:2147483000;display:flex;align-items:center;gap:14px;" +
-        "max-width:min(640px,calc(100vw - 32px));padding:14px 16px 14px 20px;border-radius:12px;background:rgba(24,24,28,0.97);color:#fff;" +
+    // Centred with margins rather than left:50% + translate: that left the bar only half the window
+    // to size itself in, and in a narrow window the text ran one word to a line. The buttons go under
+    // the text when there isn't room beside it.
+    bar.style.cssText = "position:fixed;left:0;right:0;margin:0 auto;width:fit-content;top:76px;z-index:2147483000;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px 14px;" +
+        "max-width:min(640px,calc(100vw - 32px));box-sizing:border-box;padding:14px 16px 14px 20px;border-radius:12px;background:rgba(24,24,28,0.97);color:#fff;" +
         "font:500 14px/1.4 Inter,system-ui,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,0.5);border:1px solid rgba(255,255,255,0.08)";
     const text = document.createElement("div");
-    text.style.cssText = "flex:1";
+    text.style.cssText = "flex:1 1 280px";
     text.textContent = "Show what you're watching on Discord? Your status would say the title and episode. You can change this in Settings → dx.bi → App.";
     const button = (label: string, primary: boolean) => {
         const b = document.createElement("button");
