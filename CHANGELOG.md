@@ -5,6 +5,7 @@
 - **TV remotes: long lists in Settings no longer seem stuck.** In Settings → Player → Default Subtitles Language (and other long pick lists), the selection moved down the list but the list didn't scroll with it, so it looked frozen; quick or held presses could also count as one. The list now follows the selection and every press counts.
 - **Samsung phones: Home and Back gestures work on the first swipe (#128).** The phone app hid the navigation bar, so with Samsung's "Swipe from bottom" gestures the first swipe only brought the bar back. The navigation bar now stays visible under the app (the status bar stays hidden), and dx.bi's screens end just above it.
 - **Stremio's latest web update, checked on every platform.** Stremio's new build (335a597) adds an Interface zoom slider, account import for Profiles and subtitle auto-sync. dx.bi works with it on desktop, phones, TVs and in the browser; its new sliders, radio buttons and avatar rings now use dx.bi's colour instead of Stremio's purple.
+- **Desktop: the Discord status offer fits narrow windows.** In a window under ~700 px wide (a tiled or half-screen window) its text ran one word to a line; it now uses the window's width and puts its buttons under the text when needed.
 
 ## 2.38.6
 
