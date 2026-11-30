@@ -1,7 +1,7 @@
 /**
  * @name dx.bi
  * @description Netflix-style Stremio: billboard, carousels and hover previews, reviews and ratings, skip intro and up next, a better player, watch parties and more. The dx.bi look is built in.
- * @version 2.38.7
+ * @version 2.38.8
  * @author dx.bi
  * @updateUrl https://raw.githubusercontent.com/notdxbi/dxbi-stremio/main/dxbi.plugin.js
  */
@@ -19,7 +19,7 @@
   // Stremio Enhanced loads each plugin as <script id="<file name>">, which tells us our settings key
   const SCRIPT_ID = (document.currentScript && document.currentScript.id) || "dxbi.plugin.js";
   const PLUGIN_KEY = SCRIPT_ID.replace(/\.plugin\.js$/, "");
-  const PLUGIN_VERSION = "2.38.7"; // kept in step with @version by tools/bundle-theme.mjs
+  const PLUGIN_VERSION = "2.38.8"; // kept in step with @version by tools/bundle-theme.mjs
   // Recent messages and errors, kept for problem reports (see `report`)
   const recent = { logs: [], errors: [] };
   const remember = (list, text) => {
@@ -562,6 +562,8 @@
     } catch (_) { choice = 1; }
     if (choice === 0) {
       settings.profileSync = held;
+      // (from dx.bi's own Settings page in Stremio Enhanced, nothing else saves the choice)
+      if (API && held) API.saveSetting("profileSync", true).catch(() => {});
     } else {
       API.saveSetting("profileSync", false).catch(() => {});
     }
@@ -7787,7 +7789,8 @@
       let group = "";
       let html = '<div class="dxw-head"><h2>DX.BI</h2><span>Saved in this browser</span></div>';
       for (const o of SCHEMA) {
-        if (o.tvOnly || this.HIDDEN.has(o.key)) continue;
+        // (Stremio Enhanced can do what a browser can't: there every option is shown)
+        if (o.tvOnly || (!API && this.HIDDEN.has(o.key))) continue;
         if (o.group !== group) { group = o.group; html += `<h3 class="dxw-group">${esc(group)}</h3>`; }
         const v = settings[o.key];
         const id = `dxw-${o.key}`;
@@ -7814,6 +7817,8 @@
 
     set(key, value) {
       settingsSaved({ ...settings, [key]: value });
+      // Stremio Enhanced keeps the settings itself (turning viewer sync on is saved once it's confirmed)
+      if (API && !IN_TV && !(key === "profileSync" && value === true)) API.saveSetting(key, value).catch((err) => log("setting not saved", err));
     },
   };
 
@@ -7824,10 +7829,13 @@
   // by dx.bi's. In a browser that page is dx.bi's options; on a TV it's the list of dx.bi entries the
   // TV app adds to any "sections-container" in Settings (dx.bi settings, Who's watching, Customise
   // Home, streaming server, Report a problem, Support). The desktop app has its own (newSettings.ts).
+  // Stremio Enhanced 1.2 puts its Themes/Plugins section in the old Settings only, so there the
+  // redesigned one left no way to change dx.bi's options: it gets the same page, saved through
+  // Enhanced (themes and plugins themselves are still managed in Enhanced's own folders).
   // ---------------------------------------------------------------------------
   const settingsPage = {
     // (the TV app gives the plugin an Enhanced-style API too)
-    on: IN_TV || (!API && !IN_APP),
+    on: IN_TV || !IN_APP,
     HASH: /^#\/settings\/dxbi(?:[/?]|$)/,
     stripped: null, // Stremio's own menu item we took the "selected" mark from
 
@@ -7924,7 +7932,7 @@
       page.className = `${theirs ? theirs.className : ""} dxs-page`;
       const h1 = head && head.querySelector("h1");
       const p = head && head.querySelector("p");
-      page.innerHTML = `<div class="${head ? head.className : ""} dxs-head"><h1 class="${h1 ? h1.className : ""}">dx.bi</h1><p class="${p ? p.className : ""}">${IN_TV ? "Settings, viewers, Home and help" : "Saved in this browser"}</p></div>`;
+      page.innerHTML = `<div class="${head ? head.className : ""} dxs-head"><h1 class="${h1 ? h1.className : ""}">dx.bi</h1><p class="${p ? p.className : ""}">${IN_TV ? "Settings, viewers, Home and help" : API ? "Saved by Stremio Enhanced" : "Saved in this browser"}</p></div>`;
       if (IN_TV) {
         // the TV app fills this (dxbi-tv.js ensureSettingsEntry)
         const list = document.createElement("div");

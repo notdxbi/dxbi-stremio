@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.38.8
+
+- **Stremio Enhanced: dx.bi's settings are back.** Stremio's redesigned Settings has no room for Stremio Enhanced's Themes/Plugins section, so plugin users had no way to change dx.bi's options. dx.bi now adds its own "dx.bi" page to Settings there, as it does on TVs and in browsers, saved by Stremio Enhanced. (Themes and plugins themselves can still be added in Enhanced's themes and plugins folders.)
+
 ## 2.38.7
 
 - **TV remotes: long lists in Settings no longer seem stuck.** In Settings → Player → Default Subtitles Language (and other long pick lists), the selection moved down the list but the list didn't scroll with it, so it looked frozen; quick or held presses could also count as one. The list now follows the selection and every press counts.
