@@ -309,12 +309,12 @@ fun TitleArt(t: Title, modifier: Modifier, textSize: Int = 30, start: Boolean = 
 
 @Composable
 private fun ContinueRow(items: List<Continue>, onOpen: (Continue) -> Unit, onResume: (Continue) -> Unit, onRemove: (Continue) -> Unit) {
-    Column(Modifier.padding(bottom = 16.dp)) {
+    Column(Modifier.padding(bottom = 26.dp)) {
         RowHeader("Continue Watching")
-        LazyRow(contentPadding = PaddingValues(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(contentPadding = PaddingValues(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(PosterGap)) {
             items(items, key = { it.title.id }) { c ->
                 var menu by remember { mutableStateOf(false) }
-                Column(Modifier.width(PosterWidth).clip(RoundedCornerShape(6.dp)).background(Dx.Surface)) {
+                Column(Modifier.width(PosterWidth).clip(PosterShape).background(Dx.Surface)) {
                     Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clickable { onResume(c) }) {
                         Art(c.title.art, c.title.name, Modifier.fillMaxSize(), RoundedCornerShape(0.dp))
                         // a play button over the art, as Netflix does

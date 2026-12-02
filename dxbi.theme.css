@@ -90,6 +90,9 @@ html:root {
 @media (max-width: 1400px) { :root { --dx-cols: 5; --dx-wide-cols: 3.6; } }
 @media (max-width: 1050px) { :root { --dx-cols: 4; --dx-wide-cols: 2.6; } }
 @media (min-width: 2201px) { :root { --dx-cols: 8; --dx-wide-cols: 5.4; } }
+/* Phones held upright: ~2.7 posters across (dxbi.zip's ~140px phone cards, Stremio's own phone
+   app), big enough to aim a thumb at; four across left them ~75px wide */
+@media only screen and (max-width: 640px) and (orientation: portrait) { :root { --dx-cols: 2.7; --dx-wide-cols: 1.6; } }
 
 /* =====================================================================
    2. BASE
