@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.38.9
+
+- **Phones: bigger posters that are easier to tap.** Held upright, a phone showed four posters across each row, each only about as wide as a thumb, so it was easy to open the wrong title. Rows now show about two and three-quarter posters across, as in Stremio's own phone app and on dxbi.zip, and Continue Watching cards are bigger too. This applies to the phone app, to the TV app on a phone, and to dx.bi in a phone's browser.
+- **Phone app: clearer row headings.** Row titles are larger, with a "SEE ALL" link that's easier to hit. The Discover and search grids keep three posters across, with a little more space between them and rounder corners.
+
 ## 2.38.8
 
 - **Stremio Enhanced: dx.bi's settings are back.** Stremio's redesigned Settings has no room for Stremio Enhanced's Themes/Plugins section, so plugin users had no way to change dx.bi's options. dx.bi now adds its own "dx.bi" page to Settings there, as it does on TVs and in browsers, saved by Stremio Enhanced. (Themes and plugins themselves can still be added in Enhanced's themes and plugins folders.)
