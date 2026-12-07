@@ -352,6 +352,24 @@
     async signIn({ email, password }) {
       await core().dispatch({ action: "Ctx", args: { action: "Authenticate", args: { type: "Login", email, password } } });
     },
+    // Facebook, the way Stremio's own web app does it: the browser signs in at strem.io/login-fb/<code>,
+    // then strem.io hands the account over at login-fb-get-acc/<code> (503 until Facebook is done)
+    facebookLink() {
+      const code = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+      return { code, url: `https://www.strem.io/login-fb/${code}` };
+    },
+    // true once it signed in; false while Facebook isn't done yet
+    async facebookCheck({ code }) {
+      if (!/^[0-9a-f]{32}$/.test(code || "")) throw new Error("not a sign-in code");
+      let user = null;
+      try {
+        const r = await fetch(`https://www.strem.io/login-fb-get-acc/${code}`, { cache: "no-store" });
+        if (r.ok) user = (await r.json()).user;
+      } catch { /* not yet */ }
+      if (!user || !user.email || !user.fbLoginToken) return false;
+      await core().dispatch({ action: "Ctx", args: { action: "Authenticate", args: { type: "Login", email: user.email, password: user.fbLoginToken, facebook: true } } });
+      return true;
+    },
     async signOut() {
       await core().dispatch({ action: "Ctx", args: { action: "Logout" } });
     },

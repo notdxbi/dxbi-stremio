@@ -347,6 +347,30 @@ final class Stremio {
         return answer.1?.object("error")?.text("message") ?? "That email and password didn't work."
     }
 
+    /**
+     * Signs in with Facebook (accounts made with Facebook have no password), Stremio's own way:
+     * [open] shows strem.io's Facebook page in Safari, and dx.bi asks strem.io every 2 seconds, for
+     * 5 minutes, whether it's done. nil when it worked, else what went wrong
+     */
+    func signInFacebook(open: (URL) -> Void) async -> String? {
+        guard let link = await ask("facebookLink") as? JSON, let url = URL(string: link.string("url")) else {
+            return "dx.bi couldn't connect. Check your connection and try again."
+        }
+        open(url)
+        for _ in 0..<150 {
+            try? await Task.sleep(for: .seconds(2))
+            if Task.isCancelled { return nil }
+            if await ask("facebookCheck", ["code": link.string("code")]) as? Bool == true {
+                for _ in 0..<40 {
+                    if account?.signedIn == true { return nil }
+                    try? await Task.sleep(for: .milliseconds(500))
+                }
+                return "Facebook said yes, but Stremio didn't sign you in. Try again."
+            }
+        }
+        return "Facebook didn't finish signing in. Try again."
+    }
+
     func signOut() {
         guest = false
         Task { await ask("signOut") }

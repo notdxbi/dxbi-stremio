@@ -305,6 +305,25 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
         return answer.second?.optJSONObject("error")?.text("message") ?: "That email and password didn't work."
     }
 
+    /**
+     * Signs in with Facebook (accounts made with Facebook have no password), Stremio's own way:
+     * [open] shows strem.io's Facebook page in the browser, and dx.bi asks strem.io every 2 seconds,
+     * for 5 minutes, whether it's done. Null when it worked, else what went wrong
+     */
+    suspend fun signInFacebook(open: (String) -> Unit): String? {
+        val link = ask("facebookLink") as? JSONObject ?: return "dx.bi couldn't connect. Check your connection and try again."
+        open(link.optString("url"))
+        val check = JSONObject().put("code", link.optString("code"))
+        repeat(150) {
+            delay(2_000)
+            if (ask("facebookCheck", check) == true) {
+                val signedIn = withTimeoutOrNull(20_000) { account.first { it?.signedIn == true } } != null
+                return if (signedIn) null else "Facebook said yes, but Stremio didn't sign you in. Try again."
+            }
+        }
+        return "Facebook didn't finish signing in. Try again."
+    }
+
     fun signOut() = scope.launch {
         guest.value = false
         cache.edit().putBoolean("guest", false).apply()
