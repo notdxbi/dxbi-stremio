@@ -2740,6 +2740,12 @@ html[data-dx-lite] .dx-hero-dot.is-active::after {
    ===================================================================== */
 
 /* Top bar: just a large back arrow (title moves to the bottom when the plugin is on) */
+/* Stremio 6.2 has its own player clock (Settings, Player, "Show clock"): with dx.bi's clock on too,
+   two clocks stacked in the corner. dx.bi's also says when the video ends, so Stremio's steps aside */
+#app [class*="player-container"]:has(.dx-clock) [class*="player-clock-"] {
+    display: none !important;
+}
+
 #app [class*="player-container"] [class*="nav-bar-layer"] {
     background: linear-gradient(180deg, rgba(0, 0, 0, 0.7) 0%, transparent 100%) !important;
     height: 7rem;

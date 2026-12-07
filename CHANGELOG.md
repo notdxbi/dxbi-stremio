@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.38.11
+
+- **Stream filters hide what they should.** With clean stream rows on, picking 1080p updated the count ("12 of 22") but 4K, HDR and Dolby Vision streams stayed in the list on Stremio's grouped stream panel. Filtered streams now really disappear, for every filter (quality, source, provider, language, HDR, cached). Thanks to 2rakam9harf for the fix and its test (#135).
+- **One clock in the player.** Stremio 6.2 added its own player clock (Settings, Player). With dx.bi's clock on as well, two clocks stacked in the corner; Stremio's now steps aside while dx.bi's (which also says when the video ends) is on.
+
 ## 2.38.10
 
 - **Sign in with Facebook.** Stremio accounts made with Facebook have no password, so they couldn't sign in to the phone apps: the Android and iPhone sign-in screens only asked for an email and password. Both now have **Continue with Facebook**. It opens Facebook in your browser; sign in there, come back to dx.bi, and you're signed in. On Stremio's own sign-in page (desktop app, TV app, plugin), the Facebook button now waits 5 minutes for you to finish in the browser instead of 25 seconds, says what it's waiting for, and has a Cancel button.
