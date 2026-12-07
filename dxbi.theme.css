@@ -4344,8 +4344,9 @@ html[data-dx-rows] [class*="streams-list-container"] [class*="stream-placeholder
 }
 
 /* Stremio's title page from November 2026: streams sit in addon groups inside a panel. The same
-   clean rows, and while sorted the groups run as one list (their headings hidden) */
-#app section[class*="streams-"] [class*="group-"] > [data-dxv] {
+   clean rows, and while sorted the groups run as one list (their headings hidden).
+   Filtered rows must keep the group's display: none even after clean rows are added. */
+#app section[class*="streams-"] [class*="group-"] > [data-dxv]:not([data-dx-hide]) {
     position: relative;
     margin: 0;
     padding: 0.9rem 1.1rem !important;
