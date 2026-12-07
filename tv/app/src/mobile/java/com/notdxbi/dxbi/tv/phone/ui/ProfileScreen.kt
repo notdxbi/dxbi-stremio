@@ -48,6 +48,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -77,6 +78,7 @@ import com.notdxbi.dxbi.tv.phone.Load
 import com.notdxbi.dxbi.tv.phone.Stremio
 import com.notdxbi.dxbi.tv.phone.Title
 import com.notdxbi.dxbi.tv.phone.Viewer
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------------------------------------------
@@ -268,6 +270,7 @@ fun SignInScreen(stremio: Stremio) {
     var password by rememberSaveable { mutableStateOf("") }
     var busy by rememberSaveable { mutableStateOf(false) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
+    var facebook by remember { mutableStateOf<Job?>(null) }
     val field = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = Dx.Text, unfocusedBorderColor = Dx.Line, focusedContainerColor = Dx.Raised, unfocusedContainerColor = Dx.Raised,
         focusedLabelColor = Dx.Muted, unfocusedLabelColor = Dx.Faint, cursorColor = Dx.Accent,
@@ -304,6 +307,33 @@ fun SignInScreen(stremio: Stremio) {
         ) {
             if (busy) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
             else Text("Sign In", style = MaterialTheme.typography.labelLarge)
+        }
+        Spacer(Modifier.height(12.dp))
+        // Accounts made with Facebook have no password: Stremio signs them in through the browser
+        OutlinedButton(
+            onClick = {
+                facebook?.cancel()
+                problem = null
+                facebook = scope.launch {
+                    problem = stremio.signInFacebook { url ->
+                        try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) {}
+                    }
+                    facebook = null
+                }
+            },
+            enabled = !busy && facebook == null,
+            shape = RoundedCornerShape(6.dp),
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+        ) {
+            Text("Continue with Facebook", color = Dx.Text, style = MaterialTheme.typography.labelLarge)
+        }
+        if (facebook != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
+                CircularProgressIndicator(color = Dx.Muted, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                Text("Finish signing in to Facebook in your browser, then come back here.", color = Dx.Muted,
+                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 10.dp).weight(1f))
+                TextButton(onClick = { facebook?.cancel(); facebook = null }) { Text("Cancel", color = Dx.Faint) }
+            }
         }
         Spacer(Modifier.height(16.dp))
         TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.stremio.com/register"))) }) {

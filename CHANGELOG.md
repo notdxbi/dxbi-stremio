@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.38.10
+
+- **Sign in with Facebook.** Stremio accounts made with Facebook have no password, so they couldn't sign in to the phone apps: the Android and iPhone sign-in screens only asked for an email and password. Both now have **Continue with Facebook**. It opens Facebook in your browser; sign in there, come back to dx.bi, and you're signed in. On Stremio's own sign-in page (desktop app, TV app, plugin), the Facebook button now waits 5 minutes for you to finish in the browser instead of 25 seconds, says what it's waiting for, and has a Cancel button.
+
 ## 2.38.9
 
 - **Phones: bigger posters that are easier to tap.** Held upright, a phone showed four posters across each row, each only about as wide as a thumb, so it was easy to open the wrong title. Rows now show about two and three-quarter posters across, as in Stremio's own phone app and on dxbi.zip, and Continue Watching cards are bigger too. This applies to the phone app, to the TV app on a phone, and to dx.bi in a phone's browser.

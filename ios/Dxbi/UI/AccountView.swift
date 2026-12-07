@@ -7,6 +7,8 @@ struct WelcomeView: View {
     @State private var password = ""
     @State private var busy = false
     @State private var problem: String?
+    @State private var facebook: Task<Void, Never>?
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         ScrollView {
@@ -33,6 +35,24 @@ struct WelcomeView: View {
                 if let problem { Text(problem).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center) }
                 PrimaryPill(label: busy ? "Signing In…" : "Sign In", icon: "person.fill") { signIn() }
                     .disabled(busy || email.isEmpty || password.isEmpty || !stremio.ready)
+                // Accounts made with Facebook have no password: Stremio signs them in through the browser
+                Button { signInWithFacebook() } label: {
+                    Label("Continue with Facebook", systemImage: "person.crop.circle.badge.checkmark")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .dxGlass(in: .rect(cornerRadius: 18))
+                }
+                .buttonStyle(.plain)
+                .disabled(busy || facebook != nil || !stremio.ready)
+                if facebook != nil {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text("Finish signing in to Facebook in Safari, then come back here.")
+                            .font(.footnote).foregroundStyle(Dx.muted)
+                        Button("Cancel") { facebook?.cancel(); facebook = nil }.font(.footnote)
+                    }
+                }
                 if !stremio.ready {
                     Label("Starting Stremio…", systemImage: "hourglass").font(.footnote).foregroundStyle(Dx.faint)
                 }
@@ -59,6 +79,14 @@ struct WelcomeView: View {
         Task {
             problem = await stremio.signIn(email: email.trimmingCharacters(in: .whitespaces), password: password)
             busy = false
+        }
+    }
+
+    private func signInWithFacebook() {
+        problem = nil
+        facebook = Task {
+            let answer = await stremio.signInFacebook { openURL($0) }
+            if !Task.isCancelled { problem = answer; facebook = nil }
         }
     }
 }
