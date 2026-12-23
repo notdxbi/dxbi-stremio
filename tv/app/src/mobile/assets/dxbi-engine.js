@@ -112,6 +112,12 @@
       const user = auth && auth.user;
       return {
         signedIn: !!user,
+        profiles: user && Array.isArray(c.userProfiles) ? c.userProfiles.map((p) => ({
+          id: p._id, name: p.name, selected: !!p.selected, master: !!p.isMaster,
+          locked: !!p.locked, pin: !!p.hasPin,
+          avatar: Number.isInteger(p.avatar) && p.avatar >= 0 && p.avatar <= 11
+            ? `https://www.stremio.com/images/avatars/avatar-${p.avatar}.png` : null,
+        })) : [],
         user: user ? { email: user.email, avatar: user.avatar || null } : null,
         addons: ((c.profile && c.profile.addons) || []).map((a) => ({ id: a.manifest.id, name: a.manifest.name, logo: a.manifest.logo || null, transportUrl: a.transportUrl })),
         settings: (c.profile && c.profile.settings) || {},
@@ -254,6 +260,17 @@
       for (const f of fields || []) {
         if (!watched.has(f)) { watched.add(f); push(f); }
       }
+    },
+    async switchProfile({ id, pin }) {
+      const ctx = await core().getState("ctx");
+      const target = ctx.userProfiles?.find((p) => p._id === id);
+      if (!ctx.profile?.auth || !target || target.locked || target.selected) return false;
+      if (target.hasPin && !/^[0-9]{4}$/.test(pin || "")) return false;
+      const args = target.isMaster && !target.hasPin ? {} : { profile_id: target._id };
+      if (target.hasPin) args.pin = pin;
+      await core().dispatch({ action: "Ctx", args: { action: "SwitchProfile", args } });
+      push("ctx");
+      return true;
     },
     async get({ field }) { return view(field, await core().getState(field)); },
     // A model loaded straight into the core: the page itself doesn't move
@@ -411,6 +428,21 @@
       }
     },
     views,
+    async loadPartyTitle({type, metaId, videoId}) {
+      if (![type, metaId, videoId].every(v => typeof v === "string" && v.length)) throw new Error("Missing title");
+      if (location.hash.startsWith("#/player/") && !window.__dxbiTv?.partyVideo) {
+        location.hash = "#/dxbi";
+        await new Promise(resolve => setTimeout(resolve, 200));
+      }
+      await ops.load({field: "meta_details", model: "MetaDetails", args: {
+        metaPath: {resource: "meta", type, id: metaId, extra: []},
+        streamPath: {resource: "stream", type, id: videoId, extra: []},
+        guessStream: false,
+      }});
+    },
+    playPartyStream(link) {
+      ops.play({link: link.startsWith("/") ? "#" + link : link});
+    },
     // The player closed (dxbi-tv.js): when the series it played is the one open on its page, the
     // episode it closed on is picked there, or the next one when it was finished (highlighted, its
     // streams ready, nothing plays), as on a computer

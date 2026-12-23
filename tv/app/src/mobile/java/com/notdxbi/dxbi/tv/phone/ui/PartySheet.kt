@@ -38,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.notdxbi.dxbi.tv.phone.Stremio
+import com.notdxbi.dxbi.tv.phone.StreamChoices
 import com.notdxbi.dxbi.tv.phone.objects
 import com.notdxbi.dxbi.tv.phone.text
 import kotlinx.coroutines.delay
@@ -77,8 +79,14 @@ fun PartySheet(stremio: Stremio, onDismiss: () -> Unit) {
     // kept current while the sheet is open (people join, the host plays, chat arrives)
     LaunchedEffect(Unit) {
         while (true) {
-            stremio.party()?.let { state = it }
-            delay(1500)
+            stremio.party()?.let {
+                state = it
+                if (it.optJSONObject("media")?.optBoolean("here") == true) {
+                    onDismiss()
+                    return@LaunchedEffect
+                }
+            }
+            delay(if (state?.text("joinStatus") != null) 450 else 1200)
         }
     }
     val s = state
@@ -99,9 +107,19 @@ fun PartySheet(stremio: Stremio, onDismiss: () -> Unit) {
                         scope.launch { problem = stremio.startParty(name); busy = false; state = stremio.party() }
                     },
                     onJoin = { code, name ->
-                        busy = true
-                        problem = null
-                        scope.launch { problem = stremio.joinParty(code, name); busy = false; state = stremio.party() }
+                        problem = when {
+                            name.isBlank() -> "Enter your name to join."
+                            code.isBlank() -> "Paste the party code."
+                            else -> null
+                        }
+                        if (problem == null) {
+                            busy = true
+                            scope.launch {
+                                problem = stremio.joinParty(code, name)
+                                busy = false
+                                state = stremio.party() ?: s
+                            }
+                        }
                     })
                 else -> InParty(s, context, stremio)
             }
@@ -111,16 +129,18 @@ fun PartySheet(stremio: Stremio, onDismiss: () -> Unit) {
 
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.Lobby(s: JSONObject, busy: Boolean, problem: String?, onStart: (String) -> Unit, onJoin: (String, String) -> Unit) {
-    var name by remember { mutableStateOf(s.optString("name")) }
+    var name by remember { mutableStateOf(s.text("name").orEmpty()) }
     var code by remember { mutableStateOf("") }
     OutlinedTextField(name, { name = it.take(24) }, label = { Text("Your name") }, placeholder = { Text("What should friends see?") }, singleLine = true, modifier = Modifier.fillMaxWidth())
     Spacer(Modifier.height(14.dp))
     OutlineButton(if (busy) "Starting…" else "Start a party", Modifier.fillMaxWidth(), filled = true) { if (!busy && name.isNotBlank()) onStart(name.trim()) }
     Text("or join one", color = Dx.Faint, style = MaterialTheme.typography.bodySmall, modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 14.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(code, { code = it.take(14) }, placeholder = { Text("Party code") }, singleLine = true, modifier = Modifier.weight(1f))
+        OutlinedTextField(code, { code = it.substringAfterLast(':').trim().take(32) }, placeholder = { Text("Party code") }, singleLine = true, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(10.dp))
-        OutlineButton("Join", Modifier.width(96.dp)) { if (!busy && name.isNotBlank() && code.isNotBlank()) onJoin(code.trim(), name.trim()) }
+        OutlineButton(if (busy) "…" else "Join", Modifier.width(96.dp)) {
+            if (!busy) onJoin(code.trim(), name.trim())
+        }
     }
     s.text("lastCode")?.let { last ->
         Spacer(Modifier.height(10.dp))
@@ -168,8 +188,11 @@ private fun InParty(s: JSONObject, context: Context, stremio: Stremio) {
                 Text(media.optString("title"), color = Dx.Text, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(if (media.optBoolean("playing")) "Playing" else "Paused", color = Dx.Muted, style = MaterialTheme.typography.bodySmall)
             }
-            if (!media.optBoolean("here")) OutlineButton(if (s.optBoolean("isHost")) "Resume" else "Join", Modifier.width(92.dp), filled = true) { stremio.rejoinParty() }
+            if (!media.optBoolean("here") && s.text("joinStatus") !in listOf("search", "opening")) {
+                OutlineButton(if (s.optBoolean("isHost")) "Resume" else "Join", Modifier.width(92.dp), filled = true) { stremio.rejoinParty() }
+            }
         }
+        if (!media.optBoolean("here")) PartySources(s.text("joinStatus"), media, stremio)
     } else {
         Text(if (s.optBoolean("isHost")) "Play anything: everyone in the party opens it with you." else "Waiting for the host to play something…", color = Dx.Muted, style = MaterialTheme.typography.bodyMedium)
     }
@@ -209,4 +232,43 @@ private fun InParty(s: JSONObject, context: Context, stremio: Stremio) {
     }
     Spacer(Modifier.height(14.dp))
     OutlineButton("Leave party", Modifier.fillMaxWidth()) { stremio.leaveParty() }
+}
+
+@Composable
+private fun PartySources(status: String?, media: JSONObject, stremio: Stremio) {
+    val videoId = media.optString("videoId")
+    val message = when (status) {
+        "search" -> "Searching your addons for this movie or episode…"
+        "opening" -> "Opening the player…"
+        "empty" -> "No compatible stream. Check the addons installed on this profile."
+        "failed" -> "Could not open the video. Tap Join to retry or choose another stream."
+        else -> null
+    }
+    message?.let {
+        Text(it, color = Dx.Text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp))
+    }
+    if (status != "choose") {
+        if (status != "opening") TextButton(onClick = { stremio.choosePartySource() }) { Text("Choose stream") }
+        return
+    }
+    var choices by remember(videoId) { mutableStateOf<StreamChoices?>(null) }
+    var timeout by remember(videoId) { mutableStateOf(false) }
+    LaunchedEffect(videoId) {
+        repeat(30) {
+            val result = stremio.streams()
+            if (result != null && result.videoId == videoId) {
+                choices = result
+                if (result.settled) return@LaunchedEffect
+            }
+            delay(800)
+        }
+        timeout = true
+    }
+    if (timeout && choices?.items.isNullOrEmpty()) {
+        Text("Addons did not respond. Tap Join to retry.", color = Dx.Muted)
+    } else {
+        StreamPicker(choices, media.optString("title"), "Streams from your profile",
+            onPlay = { stremio.playPartySource(videoId, it.play) },
+            modifier = Modifier.fillMaxWidth().height(340.dp))
+    }
 }

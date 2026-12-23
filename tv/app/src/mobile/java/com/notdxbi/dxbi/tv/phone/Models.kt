@@ -268,11 +268,20 @@ data class Discover(
     }
 }
 
-data class Account(val signedIn: Boolean, val email: String?, val avatar: String?, val addons: List<String>) {
+data class AccountProfile(val id: String, val name: String, val avatar: String?, val selected: Boolean,
+                          val master: Boolean, val locked: Boolean, val pin: Boolean)
+
+data class Account(val signedIn: Boolean, val email: String?, val avatar: String?, val addons: List<String>, val profiles: List<AccountProfile>) {
     companion object {
         fun from(o: JSONObject?) = o?.let {
             val user = it.optJSONObject("user")
-            Account(it.optBoolean("signedIn"), user?.text("email"), user?.text("avatar"), it.optJSONArray("addons").objects().map { a -> a.optString("name") })
+            val profiles = it.optJSONArray("profiles").objects().mapNotNull { p ->
+                val id = p.text("id") ?: return@mapNotNull null
+                AccountProfile(id, p.optString("name"), p.text("avatar"), p.optBoolean("selected"),
+                    p.optBoolean("master"), p.optBoolean("locked"), p.optBoolean("pin"))
+            }
+            Account(it.optBoolean("signedIn"), user?.text("email"), user?.text("avatar"),
+                it.optJSONArray("addons").objects().map { a -> a.optString("name") }, profiles)
         }
     }
 }
