@@ -162,7 +162,7 @@ fun PhoneApp(engine: Engine) {
             offline -> com.notdxbi.dxbi.tv.phone.ui.DownloadsScreen(onBack = { offline = false }, offline = true)
             a == null && !ready -> Starting { offline = true }
             a != null && !a.signedIn && !guest -> SignInScreen(stremio)
-            else -> Screens(stremio)
+            else -> androidx.compose.runtime.key(a?.profiles?.firstOrNull { it.selected }?.id) { Screens(stremio) }
         }
     }
 }

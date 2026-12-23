@@ -89,6 +89,15 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
     val discover: StateFlow<Discover?> = engine.state("discover").map(Discover::from).stateIn(scope, SharingStarted.Eagerly, null)
 
     init {
+        scope.launch {
+            var previous: String? = null
+            account.collect { a ->
+                val selected = a?.profiles?.firstOrNull { it.selected }?.id
+                val changed = previous != null && selected != null && previous != selected
+                previous = selected ?: previous
+                if (changed && ready.value) refreshProfile()
+            }
+        }
         // Every time the page (re)starts: Home's rows, then dx.bi's pieces
         scope.launch {
             engine.ready.collect { up ->
@@ -444,6 +453,28 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
 
     suspend fun saveSetting(key: String, value: Any?) {
         ask("saveSetting", JSONObject().put("key", key).put("value", value ?: JSONObject.NULL))
+        refreshExtras()
+    }
+
+    suspend fun switchProfile(id: String, pin: String?): Boolean {
+        if (ask("switchProfile", JSONObject().put("id", id).put("pin", pin)) != true) return false
+        return withTimeoutOrNull(12000) {
+            account.first { a -> a?.profiles?.any { it.id == id && it.selected } == true }
+            true
+        } ?: false
+    }
+
+    private suspend fun refreshProfile() {
+        extrasJob?.cancel()
+        billboard.value = emptyList()
+        myList.value = emptyList()
+        forYou.value = null
+        airing.value = emptyList()
+        cache.edit().apply {
+            listOf("x.billboard", "x.myList", "x.forYou", "x.airing", "x.layout").forEach { remove(it) }
+        }.apply()
+        ask("go", JSONObject().put("hash", PARKED))
+        loadHome()
         refreshExtras()
     }
 

@@ -78,6 +78,8 @@ import com.notdxbi.dxbi.tv.phone.Load
 import com.notdxbi.dxbi.tv.phone.Stremio
 import com.notdxbi.dxbi.tv.phone.Title
 import com.notdxbi.dxbi.tv.phone.Viewer
+import com.notdxbi.dxbi.tv.phone.AccountProfile
+import coil3.compose.AsyncImage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -116,7 +118,9 @@ fun ProfileScreen(
             }
         }
         // Who's watching: each viewer has their own library, progress and stats (as on the desktop and TV)
-        if (viewers.isNotEmpty()) item { WhoIsWatching(stremio, viewers, viewer) }
+        val profiles = account?.profiles.orEmpty()
+        if (profiles.isNotEmpty()) item { AccountProfiles(stremio, profiles) }
+        if (profiles.isEmpty() || viewers.size > 1) item { WhoIsWatching(stremio, viewers, viewer) }
         if (continueWatching.isNotEmpty()) item {
             PosterRow("Continue Watching", continueWatching.map { it.title }, onOpen = onOpen)
         }
@@ -157,7 +161,7 @@ private fun WhoIsWatching(stremio: Stremio, viewers: List<Viewer>, current: View
         )
     }
     Column(Modifier.padding(bottom = 14.dp)) {
-        Text("Who's watching", color = Dx.Text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = Gutter, vertical = 6.dp))
+        Text("Local dx.bi viewers", color = Dx.Text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = Gutter, vertical = 6.dp))
         LazyRow(contentPadding = PaddingValues(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             items(viewers, key = { it.id }) { v ->
                 val on = v.id == current?.id
@@ -342,5 +346,82 @@ fun SignInScreen(stremio: Stremio) {
         TextButton(onClick = { stremio.continueAsGuest() }) {
             Text("Continue without an account", color = Dx.Faint)
         }
+    }
+}
+
+@Composable
+private fun AccountProfiles(stremio: Stremio, profiles: List<AccountProfile>) {
+    val scope = rememberCoroutineScope()
+    var target by remember { mutableStateOf<AccountProfile?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf(false) }
+
+    fun select(profile: AccountProfile, pin: String? = null) {
+        if (busy || profile.locked || profile.selected) return
+        busy = true
+        error = false
+        scope.launch {
+            try {
+                error = !stremio.switchProfile(profile.id, pin)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    target?.let { profile ->
+        var pin by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { target = null },
+            title = { Text("PIN for " + profile.name) },
+            text = {
+                OutlinedTextField(
+                    value = pin, onValueChange = { pin = it.filter { c -> c in '0'..'9' }.take(4) },
+                    singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    label = { Text("Stremio PIN") }
+                )
+            },
+            confirmButton = { TextButton(enabled = pin.length == 4, onClick = {
+                target = null
+                select(profile, pin)
+            }) { Text("Switch") } },
+            dismissButton = { TextButton(onClick = { target = null }) { Text("Cancel") } }
+        )
+    }
+
+    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+        Text("Stremio profiles", color = Dx.Text, style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(horizontal = Gutter, vertical = 6.dp))
+        LazyRow(contentPadding = PaddingValues(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(profiles, key = { it.id }) { p ->
+                Column(
+                    Modifier.width(96.dp).clip(RoundedCornerShape(14.dp))
+                        .background(if (p.selected) Dx.Raised else Color.Transparent)
+                        .clickable(enabled = !busy && !p.selected && !p.locked) {
+                            if (p.pin) target = p else select(p)
+                        }.padding(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(Modifier.size(56.dp).clip(CircleShape)) {
+                        ViewerBadge(p.name, null, 56.dp)
+                        p.avatar?.let { AsyncImage(model = it, contentDescription = null, modifier = Modifier.fillMaxSize()) }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(p.name, color = Dx.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(when {
+                        p.locked -> "Locked"
+                        p.selected -> "Active"
+                        p.pin -> "PIN required"
+                        p.master -> "Admin"
+                        else -> "Select"
+                    }, style = MaterialTheme.typography.labelSmall, color = Dx.Muted)
+                }
+            }
+        }
+        if (busy || error) Text(
+            if (busy) "Switching profile…" else "Stremio could not confirm the switch. Check your connection and PIN.",
+            modifier = Modifier.padding(horizontal = Gutter, vertical = 6.dp), color = Dx.Muted
+        )
     }
 }
