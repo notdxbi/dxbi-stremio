@@ -429,6 +429,10 @@ class Stremio(context: Context, val engine: Engine, private val scope: Coroutine
     suspend fun startParty(name: String): String? = attempt("dx", JSONObject().put("method", "phone.party.start").put("args", JSONArray().put(name))) {}
     suspend fun joinParty(code: String, name: String): String? = attempt("dx", JSONObject().put("method", "phone.party.join").put("args", JSONArray().put(code).put(name))) {}
     fun rejoinParty() = scope.launch { dx("phone.party.rejoin") }
+    fun choosePartySource() = scope.launch { dx("phone.party.choose") }
+    fun playPartySource(videoId: String, link: String?) = scope.launch {
+        if (link != null) dx("phone.party.playSource", videoId, link)
+    }
     fun leaveParty() = scope.launch { dx("phone.party.leave") }
     fun sayInParty(text: String) = scope.launch { dx("phone.party.say", text) }
 

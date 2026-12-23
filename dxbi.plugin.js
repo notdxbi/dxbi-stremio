@@ -6455,6 +6455,9 @@
         this.timer = null;
         this.code = null;
         this.key = null;
+        this.joinTask = null;
+        this.following = null;
+        this.joinStatus = null;
         this.state = null;
         this.peers.clear();
         this.connecting = false;
@@ -7082,7 +7085,41 @@
         if (this.state && this.state.media) this.follow(this.state.media);
       },
 
+      async followPhone(media, choose = false, picked = null) {
+        if (!media || !this.active || !media.videoId) return;
+        const engine = window.__dxbiEngine;
+        if (!choose && this.joinTask?.id === media.videoId) return;
+        const task = { id: media.videoId };
+        this.joinTask = task;
+        const wanted = () => this.active && this.joinTask === task && this.state?.media?.videoId === task.id;
+        this.synced = false;
+        this.joinStatus = "search";
+        try {
+          if (!picked) await engine.loadPartyTitle(media);
+          if (!wanted()) return;
+          if (choose) { this.joinStatus = "choose"; return; }
+          const stream = picked ? { link: picked } : await findStream(media, wanted, true);
+          if (!wanted()) return;
+          if (!stream) { this.joinStatus = "empty"; return; }
+          this.joinStatus = "opening";
+          engine.playPartyStream(stream.link);
+          for (let i = 0; i < 80 && wanted(); i++) {
+            await new Promise((resolve) => setTimeout(resolve, 250));
+            if (wanted() && window.__dxbiTv?.partyVideo && local.videoId() === task.id) {
+              this.joinStatus = null;
+              return;
+            }
+          }
+          if (wanted()) this.joinStatus = "failed";
+        } catch (_) {
+          if (wanted()) this.joinStatus = "failed";
+        } finally {
+          if (this.joinTask === task) this.joinTask = null;
+        }
+      },
+
       async follow(media) {
+        if (window.__dxbiEngine?.loadPartyTitle) return this.followPhone(media);
         if (!media || this.following === media.videoId) return;
         if (local.videoId() === media.videoId) return;
         const token = media.videoId;
@@ -7137,9 +7174,9 @@
 
     // Open the title on the detail page, wait for this user's own addons to answer, and pick
     // the same release: torrent hash → filename → binge group → quality → best cached.
-    async function findStream(media, stillWanted) {
+    async function findStream(media, stillWanted, phone = false) {
       const detail = `/detail/${encodeURIComponent(media.type)}/${encodeURIComponent(media.metaId)}/${encodeURIComponent(media.videoId)}`;
-      navigate(detail);
+      if (!phone) navigate(detail);
       const h = media.hints || {};
       const started = Date.now();
       while (Date.now() - started < 25000) {
@@ -7148,7 +7185,7 @@
         let s;
         try { s = await core().getState("meta_details"); } catch (_) { continue; }
         const sel = s && s.selected && s.selected.streamPath;
-        if (!sel || sel.id !== media.videoId) continue;
+        if (!sel || sel.id !== media.videoId || (phone && s.selected.metaPath?.id !== media.metaId)) continue;
         const groups = Array.isArray(s.streams) ? s.streams : [];
         const ready = [];
         let pending = 0;
@@ -7156,7 +7193,7 @@
           const type = g && g.content && g.content.type;
           if (type === "Loading") pending++;
           if (type === "Ready" && Array.isArray(g.content.content)) {
-            for (const st of g.content.content) if (st && st.deepLinks && st.deepLinks.player && !st.externalUrl) ready.push(st);
+            for (const st of g.content.content) if (st?.deepLinks?.player && !st.externalUrl && (!phone || (!st.ytId && /^#?\/player\//.test(st.deepLinks.player)))) ready.push(st);
           }
         }
         const withHints = ready.map((st) => ({ st, hint: streamHints(st) }));
@@ -7673,7 +7710,8 @@
             name: store.get("name") || "",
             lastCode: store.get("lastCode") ? prettyCode(store.get("lastCode")) : null,
             isHost: !!host && host === party.me,
-            media: media ? { title: media.title || "", poster: media.poster || null, playing: !!(s && s.playing), here: local.videoId() === media.videoId } : null,
+            joinStatus: party.joinStatus || null,
+            media: media ? { videoId: media.videoId, title: media.title || "", poster: media.poster || null, playing: !!(s && s.playing), here: !!window.__dxbiTv?.partyVideo && local.videoId() === media.videoId } : null,
             members: party.active ? party.members().map((m) => {
               const st = m.status || {};
               const watching = st.where === "player" && media && st.videoId === media.videoId;
@@ -7693,6 +7731,14 @@
           await party.start(clean, name, false);
         },
         rejoin: () => party.rejoin(),
+        playSource(id, link) {
+          if (party.state?.media?.videoId === id && party.joinStatus === "choose") {
+            party.followPhone(party.state.media, false, link);
+          }
+        },
+        choose() {
+          if (party.state?.media) party.followPhone(party.state.media, true);
+        },
         leave: () => party.leave(false),
         say: (text) => party.say(text),
       },
